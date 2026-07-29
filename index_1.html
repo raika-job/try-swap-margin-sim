@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>TRY_swap_simulator.xlsx</title>
+<meta name="theme-color" content="#107C41">
+
+<style>
+  :root{
+    --excel-green:#107C41;
+    --excel-green-light:#21A366;
+    --grid-line:#d0d0d0;
+    --header-bg:#f3f3f3;
+    --header-text:#616161;
+    --cell-bg:#ffffff;
+    --input-blue:#1155CC;
+    --formula-black:#000000;
+    --warn-red:#c00000;
+    --tab-inactive:#e8e9ea;
+    --sheet-bg:#e7e8ea;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Segoe UI','Yu Gothic UI','Meiryo UI',sans-serif;
+    background:var(--sheet-bg);
+    color:#111;
+    display:flex;
+    justify-content:center;
+    padding:16px 8px;
+    font-size:13px;
+  }
+  .excel-window{
+    width:100%;
+    max-width:920px;
+    background:var(--cell-bg);
+    box-shadow:0 4px 24px rgba(0,0,0,0.18);
+    border-radius:4px;
+    overflow:hidden;
+  }
+
+  /* --- タイトルバー --- */
+  .titlebar{
+    background:var(--excel-green);
+    color:#fff;
+    padding:8px 14px;
+    font-size:13px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .titlebar .icon{ font-size:15px; }
+  .titlebar .filename{ font-weight:600; opacity:0.95; }
+  .titlebar .status{ font-size:11px; opacity:0.75; margin-left:4px; }
+
+  /* --- リボンタブ（装飾） --- */
+  .ribbon-tabs{
+    background:var(--excel-green-light);
+    display:flex;
+    gap:2px;
+    padding:0 10px;
+    font-size:11.5px;
+    color:#eafff2;
+  }
+  .ribbon-tabs span{
+    padding:6px 10px;
+    opacity:0.8;
+  }
+  .ribbon-tabs span.active{
+    background:var(--cell-bg);
+    color:#111;
+    opacity:1;
+    border-radius:2px 2px 0 0;
+    font-weight:600;
+  }
+
+  /* --- 数式バー --- */
+  .formula-bar{
+    display:flex;
+    align-items:center;
+    gap:0;
+    border-bottom:1px solid var(--grid-line);
+    background:#fafafa;
+  }
+  .cell-ref{
+    width:64px;
+    padding:4px 8px;
+    border-right:1px solid var(--grid-line);
+    font-size:11.5px;
+    color:#333;
+    font-weight:600;
+  }
+  .fx{
+    width:26px;
+    text-align:center;
+    color:#666;
+    font-style:italic;
+    font-size:12px;
+    border-right:1px solid var(--grid-line);
+    padding:4px 0;
+  }
+  .formula-content{
+    flex:1;
+    padding:4px 10px;
+    font-size:12px;
+    color:#333;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+
+  /* --- シートエリア --- */
+  .sheet-scroll{
+    overflow-x:auto;
+  }
+  .col-headers{
+    display:grid;
+    background:var(--header-bg);
+    border-bottom:1px solid var(--grid-line);
+    position:sticky; top:0; z-index:2;
+  }
+  .col-headers .colnum{
+    width:32px;
+    flex-shrink:0;
+    border-right:1px solid var(--grid-line);
+  }
+  .col-headers .colletter{
+    text-align:center;
+    font-size:11px;
+    color:var(--header-text);
+    padding:4px 0;
+    border-right:1px solid var(--grid-line);
+    font-weight:600;
+  }
+
+  .row{
+    display:grid;
+    border-bottom:1px solid var(--grid-line);
+  }
+  .row:hover .rownum{ background:#d7ebe0; }
+  .rownum{
+    width:32px;
+    flex-shrink:0;
+    background:var(--header-bg);
+    color:var(--header-text);
+    font-size:11px;
+    text-align:center;
+    padding:5px 0;
+    border-right:1px solid var(--grid-line);
+    font-weight:600;
+  }
+  .cell{
+    padding:5px 8px;
+    border-right:1px solid var(--grid-line);
+    font-size:12.5px;
+    display:flex;
+    align-items:center;
+    min-height:28px;
+  }
+  .cell.label{ color:#222; }
+  .cell.section-title{
+    background:var(--excel-green);
+    color:#fff;
+    font-weight:700;
+    font-size:12px;
+    letter-spacing:0.03em;
+  }
+  .cell.note{ color:#888; font-size:11px; }
+  .cell.num{ justify-content:flex-end; font-variant-numeric:tabular-nums; }
+  .cell.input-cell{ padding:2px; }
+
+  input[type=number], select{
+    width:100%;
+    border:1px solid transparent;
+    background:transparent;
+    color:var(--input-blue);
+    font-family:inherit;
+    font-size:12.5px;
+    padding:4px 6px;
+    text-align:right;
+  }
+  select{ text-align:left; }
+  input[type=number]:hover, select:hover{ border-color:var(--grid-line); }
+  input[type=number]:focus, select:focus{
+    outline:none;
+    border:2px solid var(--excel-green);
+    background:#fff;
+    position:relative;
+  }
+
+  .run-row{
+    display:flex;
+    justify-content:flex-end;
+    padding:10px 14px;
+    background:#fafafa;
+    border-bottom:1px solid var(--grid-line);
+  }
+  .run-btn{
+    background:var(--excel-green);
+    color:#fff;
+    border:none;
+    padding:8px 20px;
+    font-size:12.5px;
+    font-weight:600;
+    border-radius:2px;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .run-btn:hover{ background:var(--excel-green-light); }
+
+  /* --- 月次推移／年次サマリーテーブル --- */
+  table{
+    border-collapse:collapse;
+    width:100%;
+    font-size:12px;
+  }
+  thead th{
+    background:var(--header-bg);
+    color:var(--header-text);
+    font-size:10.5px;
+    font-weight:600;
+    padding:5px 6px;
+    border:1px solid var(--grid-line);
+    position:sticky; top:0;
+    white-space:nowrap;
+    z-index:1;
+  }
+  thead .colletter{
+    font-size:9px;
+    color:#aaa;
+    font-weight:400;
+    margin-bottom:2px;
+  }
+  tbody td{
+    padding:4px 7px;
+    border:1px solid var(--grid-line);
+    text-align:right;
+    white-space:nowrap;
+    color:#111;
+  }
+  tbody td:first-child, tbody td.text{ text-align:left; color:#333; }
+  tbody tr:nth-child(even){ background:#f7f9f8; }
+  tbody tr.buy-row{ background:#e6f4ea; }
+  tbody tr.buy-row td{ font-weight:600; }
+  td.neg{ color:var(--warn-red); }
+  td.pos{ color:#111; }
+  tfoot td{
+    font-weight:700;
+    border-top:2px solid var(--excel-green);
+    background:#f0f7f2;
+  }
+  .table-wrap{
+    max-height:420px;
+    overflow:auto;
+    border-bottom:1px solid var(--grid-line);
+  }
+  .empty-state{
+    padding:30px;
+    text-align:center;
+    color:#999;
+    font-size:12px;
+  }
+
+  .footnote{
+    padding:10px 14px 16px;
+    font-size:10.5px;
+    color:#888;
+    line-height:1.7;
+    background:#fafafa;
+  }
+
+  /* --- シートタブ --- */
+  .sheet-tabs{
+    display:flex;
+    background:var(--tab-inactive);
+    border-top:1px solid var(--grid-line);
+  }
+  .sheet-tab{
+    padding:8px 16px;
+    font-size:12px;
+    color:#555;
+    cursor:pointer;
+    border-right:1px solid var(--grid-line);
+    background:var(--tab-inactive);
+  }
+  .sheet-tab.active{
+    background:#fff;
+    color:var(--excel-green);
+    font-weight:700;
+    border-top:2px solid var(--excel-green);
+    margin-top:-1px;
+  }
+  .sheet-panel{ display:none; }
+  .sheet-panel.active{ display:block; }
+
+  @media (max-width:520px){
+    body{ font-size:12px; padding:8px 2px; }
+    .cell, .rownum, .colnum, .colletter{ font-size:11px; }
+    .titlebar{ padding:6px 10px; font-size:11.5px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="excel-window">
+  <div class="titlebar">
+    <span class="icon">📗</span>
+    <span class="filename">TRY_swap_simulator.xlsx</span>
+    <span class="status">クラウドに保存済み</span>
+  </div>
+  <div class="ribbon-tabs">
+    <span>ファイル</span><span class="active">ホーム</span><span>挿入</span><span>数式</span><span>データ</span><span>表示</span>
+  </div>
+  <div class="formula-bar">
+    <div class="cell-ref" id="cellRef">B4</div>
+    <div class="fx">fx</div>
+    <div class="formula-content" id="formulaContent">通貨ペア（スワップ参考値・過去5年の最大下落率の初期選択）</div>
+  </div>
+
+  <!-- ============ シート1：前提条件 ============ -->
+  <div class="sheet-panel active" id="panel-assumptions">
+    <div class="sheet-scroll">
+      <div class="col-headers" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="colletter"></div>
+        <div class="colletter">B</div>
+        <div class="colletter">C</div>
+        <div class="colletter">D</div>
+      </div>
+
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">1</div>
+        <div class="cell section-title" style="grid-column:2/5;">① 証拠金計算</div>
+      </div>
+
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">2</div>
+        <div class="cell label">通貨ペア</div>
+        <div class="cell input-cell" style="grid-column:3/5;">
+          <select id="pair" onfocus="showFormula(this,'通貨ペア（スワップ参考値・過去5年の最大下落率の初期選択）')">
+            <option value="25|3.454|72" selected>トルコリラ/円（25円/日・1万通貨／過去5年最大下落-72%）</option>
+            <option value="16|8.5|23">メキシコペソ/円（16円/日・1万通貨／過去5年最大下落-23%）</option>
+            <option value="8|8.5|20">南アフリカランド/円（8円/日・1万通貨／過去5年最大下落-20%）</option>
+            <option value="custom|custom|custom">カスタム入力</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">3</div>
+        <div class="cell label">現在の為替レート（円）</div>
+        <div class="cell input-cell">
+          <input type="number" id="rate" value="3.454" step="0.001" min="0" onfocus="showFormula(this,'現在の為替レート（円）')">
+        </div>
+        <div class="cell note">開始時点のレート</div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">4</div>
+        <div class="cell label">レバレッジ（倍）</div>
+        <div class="cell num" style="color:var(--input-blue);">25（固定）<input type="hidden" id="leverage" value="25"></div>
+        <div class="cell note">必要証拠金の算出に使用</div>
+      </div>
+      <div class="row" id="customSwapRow" style="grid-template-columns:32px 1fr 140px 1fr; display:none;">
+        <div class="rownum">5</div>
+        <div class="cell label">1日あたりスワップ（円/1万通貨）</div>
+        <div class="cell input-cell"><input type="number" id="customSwap" value="16" min="0"></div>
+        <div class="cell note">カスタム通貨ペア用</div>
+      </div>
+      <div class="row" id="customDrawdownRow" style="grid-template-columns:32px 1fr 140px 1fr; display:none;">
+        <div class="rownum">6</div>
+        <div class="cell label">過去5年の最大下落率（%）</div>
+        <div class="cell input-cell"><input type="number" id="customDrawdown" value="30" min="0" max="100"></div>
+        <div class="cell note">カスタム通貨ペア用</div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">7</div>
+        <div class="cell label">1万通貨あたり必要証拠金（自動計算）</div>
+        <div class="cell num" style="grid-column:3/5;" id="marginOut">-</div>
+      </div>
+
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">8</div>
+        <div class="cell section-title" style="grid-column:2/5;">② レートの下落モデル</div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">9</div>
+        <div class="cell label">平均取得レート（円）</div>
+        <div class="cell input-cell"><input type="number" id="avgRate" value="3.564" step="0.001" min="0" onfocus="showFormula(this,'平均取得レート（円／買値の平均）')"></div>
+        <div class="cell note">含み損の基準値</div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">10</div>
+        <div class="cell label">月次下落幅（円/月）</div>
+        <div class="cell input-cell"><input type="number" id="monthlyDecline" value="0.07" step="0.01" min="0" onfocus="showFormula(this,'月次下落幅（円／月）')"></div>
+        <div class="cell note">毎月一定額ずつ下落</div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">11</div>
+        <div class="cell label">下限固定レート（円）</div>
+        <div class="cell input-cell"><input type="number" id="floorRate" value="1.000" step="0.001" min="0.001" onfocus="showFormula(this,'下限固定レート（円／ここで下落が止まる）')"></div>
+        <div class="cell note">ここで下落が止まる</div>
+      </div>
+
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">12</div>
+        <div class="cell section-title" style="grid-column:2/5;">③ 資金投入と買い増し判定</div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">13</div>
+        <div class="cell label">初期預入証拠金（円）</div>
+        <div class="cell input-cell"><input type="number" id="deposit" value="160000" min="0" step="1000" onfocus="showFormula(this,'初期預入証拠金（円／開始時点の口座残高）')"></div>
+        <div class="cell note">開始時点の口座残高</div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">14</div>
+        <div class="cell label">想定税率（%）</div>
+        <div class="cell input-cell"><input type="number" id="taxRate" value="20" min="0" max="55" step="1" onfocus="showFormula(this,'想定税率（雑所得・総合課税の概算 %）')"></div>
+        <div class="cell note">雑所得・総合課税の概算</div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">15</div>
+        <div class="cell label">買い増し用・1万通貨あたり証拠金（円）</div>
+        <div class="cell input-cell"><input type="number" id="buyMargin" value="11513" min="1" step="1" onfocus="showFormula(this,'買い増し判定に使う1万通貨あたりの証拠金（円／①とは別に手入力）')"></div>
+        <div class="cell note">①とは別に手入力</div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">16</div>
+        <div class="cell label">最大保有ロット数（1万通貨単位）</div>
+        <div class="cell input-cell"><input type="number" id="maxLots" value="100" min="1" onfocus="showFormula(this,'最大保有ロット数（上限）')"></div>
+        <div class="cell note">買い増しの上限</div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">17</div>
+        <div class="cell label" style="grid-column:2/5; color:#888; font-size:11px;">
+          買い増し判定＝預入証拠金 ＞（保有ロット＋1）×買い増し用証拠金　になった月に自動で1万通貨単位で買い増し
+        </div>
+      </div>
+
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">18</div>
+        <div class="cell section-title" style="grid-column:2/5;">④ 運用期間と積立</div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">19</div>
+        <div class="cell label">初期保有ロット数（1万通貨単位）</div>
+        <div class="cell input-cell"><input type="number" id="lots" value="27" min="1" onfocus="showFormula(this,'初期保有ロット数（1万通貨単位）')"></div>
+        <div class="cell note"></div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">20</div>
+        <div class="cell label">総運用期間（年）</div>
+        <div class="cell input-cell"><input type="number" id="totalYears" value="8" min="0" onfocus="showFormula(this,'総運用期間（年）')"></div>
+        <div class="cell note"></div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">21</div>
+        <div class="cell label">総運用期間（ヶ月・端数）</div>
+        <div class="cell input-cell"><input type="number" id="totalMonths" value="0" min="0" max="11"></div>
+        <div class="cell note"></div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">22</div>
+        <div class="cell label">毎月の追加投入額（円）</div>
+        <div class="cell input-cell"><input type="number" id="monthlyInjection" value="10000" min="0" step="1000" onfocus="showFormula(this,'毎月の追加投入額（円、任意）')"></div>
+        <div class="cell note">任意</div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">23</div>
+        <div class="cell label">積立を続ける期間（年）</div>
+        <div class="cell input-cell"><input type="number" id="injectYears" value="1" min="0" onfocus="showFormula(this,'積立を続ける期間（年）')"></div>
+        <div class="cell note"></div>
+      </div>
+      <div class="row" style="grid-template-columns:32px 1fr 140px 1fr;">
+        <div class="rownum">24</div>
+        <div class="cell label">積立を続ける期間（ヶ月・端数）</div>
+        <div class="cell input-cell"><input type="number" id="injectMonths" value="0" min="0" max="11"></div>
+        <div class="cell note"></div>
+      </div>
+    </div>
+
+    <div class="run-row">
+      <button class="run-btn" onclick="calculate()">▶ 計算を実行（F9）</button>
+    </div>
+
+    <p class="footnote">
+      ※スワップ・レート・証拠金は概算値であり、将来の水準を保証するものではありません。<br>
+      ※「月次下落幅」で毎月一定額ずつ下落し、「下限固定レート」で横ばいになる単純化モデルです。実際の相場はこの通りには動きません。<br>
+      ※維持率・ロスカット判定は行っていません。投資判断はご自身の責任で行ってください。
+    </p>
+  </div>
+
+  <!-- ============ シート2：月次推移 ============ -->
+  <div class="sheet-panel" id="panel-monthly">
+    <div class="table-wrap">
+      <table id="resultTable" style="display:none;">
+        <thead>
+          <tr>
+            <th><div class="colletter">A</div>月</th>
+            <th><div class="colletter">B</div>区分</th>
+            <th><div class="colletter">C</div>レート</th>
+            <th><div class="colletter">D</div>保有ロット</th>
+            <th><div class="colletter">E</div>当月スワップ</th>
+            <th><div class="colletter">F</div>累計スワップ</th>
+            <th><div class="colletter">G</div>含み損</th>
+            <th><div class="colletter">H</div>預入証拠金</th>
+            <th><div class="colletter">I</div>必要証拠金</th>
+          </tr>
+        </thead>
+        <tbody id="resultBody"></tbody>
+        <tfoot>
+          <tr>
+            <td>最終</td><td></td>
+            <td id="finalRate"></td>
+            <td id="finalLots"></td>
+            <td></td>
+            <td id="finalTotal"></td>
+            <td id="finalUnrealized"></td>
+            <td id="finalDeposit"></td>
+            <td id="finalRequired"></td>
+          </tr>
+        </tfoot>
+      </table>
+      <div class="empty-state" id="emptyState">「① 前提条件」シートで数値を入力し、「計算を実行」を押すとここに記帳されます</div>
+    </div>
+  </div>
+
+  <!-- ============ シート3：年次サマリー ============ -->
+  <div class="sheet-panel" id="panel-yearly">
+    <div class="table-wrap">
+      <table id="yearlyTable" style="display:none;">
+        <thead>
+          <tr>
+            <th><div class="colletter">A</div>年目</th>
+            <th><div class="colletter">B</div>年末レート</th>
+            <th><div class="colletter">C</div>年末保有ロット</th>
+            <th><div class="colletter">D</div>年間スワップ合計</th>
+            <th><div class="colletter">E</div>年末累計スワップ</th>
+            <th><div class="colletter">F</div>年末預入証拠金</th>
+          </tr>
+        </thead>
+        <tbody id="yearlyBody"></tbody>
+      </table>
+      <div class="empty-state" id="yearlyEmpty">計算を実行すると年次サマリーが表示されます</div>
+    </div>
+  </div>
+
+  <div class="sheet-tabs">
+    <div class="sheet-tab active" data-tab="assumptions">前提条件</div>
+    <div class="sheet-tab" data-tab="monthly">月次推移</div>
+    <div class="sheet-tab" data-tab="yearly">年次サマリー</div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.sheet-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.sheet-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.sheet-panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('panel-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+function showFormula(el, text){
+  document.getElementById('cellRef').textContent = el.closest('.row') ? ('B' + el.closest('.row').querySelector('.rownum').textContent) : 'B1';
+  document.getElementById('formulaContent').textContent = text;
+}
+
+const pairSelect = document.getElementById('pair');
+const customSwapRow = document.getElementById('customSwapRow');
+const customDrawdownRow = document.getElementById('customDrawdownRow');
+const rateInput = document.getElementById('rate');
+
+pairSelect.addEventListener('change', () => {
+  const [swap, rate] = pairSelect.value.split('|');
+  const isCustom = pairSelect.value.startsWith('custom');
+  customSwapRow.style.display = isCustom ? 'grid' : 'none';
+  customDrawdownRow.style.display = isCustom ? 'grid' : 'none';
+  if(rate !== 'custom'){ rateInput.value = rate; }
+  calculate();
+});
+
+['rate','avgRate','monthlyDecline','floorRate','deposit','taxRate','maxLots','buyMargin','lots','totalYears','totalMonths','monthlyInjection','injectYears','injectMonths','customSwap','customDrawdown'].forEach(id => {
+  const el = document.getElementById(id);
+  if(el) el.addEventListener('input', calculate);
+});
+
+function getSwapPerLot(){
+  if(pairSelect.value.startsWith('custom')){
+    return Number(document.getElementById('customSwap').value);
+  }
+  return Number(pairSelect.value.split('|')[0]);
+}
+
+function fmt(n){ return Math.round(n).toLocaleString(); }
+
+function calcFloorLine(currentRate){
+  return currentRate >= 1.5 ? currentRate - 1.0 : currentRate - 0.7;
+}
+
+function calculate(){
+  const startRate = Number(rateInput.value);
+  const leverage = Number(document.getElementById('leverage').value);
+  const margin = (startRate * 10000) / leverage;
+  document.getElementById('marginOut').textContent = fmt(margin) + ' 円';
+
+  const swapPerLotBase = getSwapPerLot();
+  const initialLots = Number(document.getElementById('lots').value);
+  const avgRate = Number(document.getElementById('avgRate').value);
+  const monthlyDecline = Number(document.getElementById('monthlyDecline').value);
+  const floorRate = Number(document.getElementById('floorRate').value);
+  const maxLots = Number(document.getElementById('maxLots').value);
+
+  const perLotMargin = Number(document.getElementById('buyMargin').value);
+  let lots = initialLots;
+
+  const totalMonthsTotal = Number(document.getElementById('totalYears').value)*12 + Number(document.getElementById('totalMonths').value);
+  const monthlyInjection = Number(document.getElementById('monthlyInjection').value);
+  const injectMonthsTotal = Number(document.getElementById('injectYears').value)*12 + Number(document.getElementById('injectMonths').value);
+  const taxRate = Number(document.getElementById('taxRate').value) / 100;
+
+  let deposit = Number(document.getElementById('deposit').value);
+  const initialDeposit = deposit;
+
+  const body = document.getElementById('resultBody');
+  body.innerHTML = '';
+  let cumulative = 0;
+  const history = [];
+  let currentRate = startRate;
+
+  for(let m = 1; m <= totalMonthsTotal; m++){
+    currentRate = Math.max(floorRate, startRate - monthlyDecline * m);
+    const floorLine = calcFloorLine(currentRate);
+
+    const monthlySwap = swapPerLotBase * lots * (365/12);
+    cumulative += monthlySwap;
+
+    const isInjecting = m <= injectMonthsTotal && monthlyInjection > 0;
+    deposit += monthlySwap * (1 - taxRate);
+    if(isInjecting) deposit += monthlyInjection;
+
+    const unrealized = (currentRate - avgRate) * 10000 * initialLots;
+
+    let addLots = 0;
+    const requiredNow = lots * perLotMargin;
+    if(lots < maxLots && deposit >= requiredNow + perLotMargin){
+      const affordableLots = Math.floor(deposit / perLotMargin);
+      addLots = Math.max(0, Math.min(affordableLots, maxLots) - lots);
+    }
+
+    const requiredAfter = (lots + addLots) * perLotMargin;
+
+    history.push({m, rate: currentRate, floorLine, lots: lots + addLots, monthlySwap, cumulative, unrealized, deposit, required: requiredAfter, isInjecting, addLots});
+
+    const tags = [];
+    if(isInjecting) tags.push('積立');
+    if(addLots > 0) tags.push('買い増し');
+    if(tags.length === 0) tags.push('据え置き');
+
+    const tr = document.createElement('tr');
+    if(addLots > 0) tr.className = 'buy-row';
+    tr.innerHTML = `
+      <td class="text">${m}</td>
+      <td class="text">${tags.join('・')}</td>
+      <td>${currentRate.toFixed(3)}</td>
+      <td>${(lots + addLots).toLocaleString()}</td>
+      <td>${fmt(monthlySwap)}</td>
+      <td>${fmt(cumulative)}</td>
+      <td class="${unrealized < 0 ? 'neg' : 'pos'}">${unrealized >= 0 ? '+' : ''}${fmt(unrealized)}</td>
+      <td>${fmt(deposit)}</td>
+      <td>${fmt(requiredAfter)}</td>
+    `;
+    body.appendChild(tr);
+
+    lots += addLots;
+  }
+
+  const finalUnrealized = history.length ? history[history.length-1].unrealized : 0;
+  const afterTax = cumulative * (1 - taxRate);
+
+  document.getElementById('finalRate').textContent = currentRate.toFixed(3);
+  document.getElementById('finalLots').textContent = lots.toLocaleString();
+  document.getElementById('finalTotal').textContent = fmt(cumulative);
+  document.getElementById('finalUnrealized').textContent = (finalUnrealized >= 0 ? '+' : '') + fmt(finalUnrealized);
+  document.getElementById('finalDeposit').textContent = fmt(deposit);
+  document.getElementById('finalRequired').textContent = fmt(lots * perLotMargin);
+  document.getElementById('resultTable').style.display = 'table';
+  document.getElementById('emptyState').style.display = 'none';
+
+  renderYearly(history, initialDeposit, monthlyInjection, injectMonthsTotal, afterTax, taxRate);
+}
+
+function renderYearly(history, initialDeposit, monthlyInjection, injectMonthsTotal, afterTax, taxRate){
+  const yBody = document.getElementById('yearlyBody');
+  yBody.innerHTML = '';
+  if(history.length === 0){
+    document.getElementById('yearlyTable').style.display = 'none';
+    document.getElementById('yearlyEmpty').style.display = 'block';
+    return;
+  }
+  const years = {};
+  history.forEach(h => {
+    const y = Math.ceil(h.m / 12);
+    if(!years[y]) years[y] = { swapSum: 0, last: null };
+    years[y].swapSum += h.monthlySwap;
+    years[y].last = h;
+  });
+  Object.keys(years).sort((a,b) => a-b).forEach(y => {
+    const yr = years[y];
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="text">${y}年目</td>
+      <td>${yr.last.rate.toFixed(3)}</td>
+      <td>${yr.last.lots.toLocaleString()}</td>
+      <td>${fmt(yr.swapSum)}</td>
+      <td>${fmt(yr.last.cumulative)}</td>
+      <td>${fmt(yr.last.deposit)}</td>
+    `;
+    yBody.appendChild(tr);
+  });
+  document.getElementById('yearlyTable').style.display = 'table';
+  document.getElementById('yearlyEmpty').style.display = 'none';
+}
+
+calculate();
+</script>
+
+</body>
+</html>
